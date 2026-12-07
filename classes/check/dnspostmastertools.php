@@ -24,6 +24,7 @@
  */
 
 namespace tool_emailutils\check;
+
 use core\check\check;
 use core\check\result;
 use tool_emailutils\dns_util;
