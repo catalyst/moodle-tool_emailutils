@@ -180,9 +180,10 @@ class helper {
         $sql = "SELECT *
                   FROM {tool_emailutils_log}
                  WHERE type = 'Bounce' AND email = :email
-                 ORDER BY time DESC
-                 LIMIT 1";
-        return $DB->get_record_sql($sql, $params);
+                 ORDER BY time DESC";
+        // Getting records with a count of 1 is a DB-agnostic way of doing LIMIT 1.
+        $bounces = $DB->get_records_sql($sql, $params, 0, 1);
+        return reset($bounces);
     }
 
     /**

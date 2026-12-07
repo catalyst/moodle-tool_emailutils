@@ -30,8 +30,8 @@ use tool_emailutils\reportbuilder\local\systemreports\email_bounces;
 
 require(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
-require_once($CFG->dirroot . '/' . $CFG->admin . '/user/lib.php');
-require_once($CFG->dirroot . '/' . $CFG->admin . '/user/user_bulk_forms.php');
+require_once($CFG->dirroot . '/admin/user/lib.php');
+require_once($CFG->dirroot . '/admin/user/user_bulk_forms.php');
 
 admin_externalpage_setup('tool_emailutils_bounces', '', [], '', ['pagelayout' => 'report']);
 

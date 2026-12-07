@@ -25,6 +25,7 @@
  */
 
 namespace tool_emailutils\check;
+
 use tool_emailutils\helper;
 use core\check\check;
 use core\check\result;
