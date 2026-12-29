@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/../lib/aws-sns-message-validator/src/Message.php');
 
 use Aws\Sns\Message;
+use PHPUnit\Framework\Attributes\CoversMethod;
 
 /**
  * Tests for SNS client.
@@ -30,6 +31,8 @@ use Aws\Sns\Message;
  * @copyright  Catalyst IT 2024
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversMethod(sns_client::class, '__construct')]
+#[CoversMethod(sns_notification::class, 'process_notification')]
 final class sns_client_test extends \advanced_testcase {
     /**
      * Test email for user in unit test */
@@ -37,8 +40,6 @@ final class sns_client_test extends \advanced_testcase {
 
     /**
      * Test required libs are installed.
-     *
-     * @covers \tool_emailutils\sns_client::__construct
      */
     public function test_lib(): void {
         // Use process message to ensure no errors from missing libs are produced.
@@ -200,16 +201,46 @@ final class sns_client_test extends \advanced_testcase {
     /**
      * Tests the email bounce thresholds
      *
-     * @dataProvider bounce_processing_provider
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the
+     * provider is iterated directly rather than via #[DataProvider].
+     **/
+    public function test_bounce_processing(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        foreach (self::bounce_processing_provider() as $casename => $case) {
+            // Remove users and logs from the previous case so they do not accumulate.
+            foreach ($DB->get_records('user', ['email' => self::TEST_EMAIL]) as $olduser) {
+                delete_user($olduser);
+            }
+            $DB->delete_records('tool_emailutils_log');
+
+            $this->check_bounce_processing(
+                $casename,
+                $case['type'],
+                $case['subtype'],
+                $case['notifications'],
+                $case['sendcount'],
+                $case['expectedbounces'],
+                $case['overthreshold']
+            );
+        }
+    }
+
+    /**
+     * Run a single bounce processing scenario.
+     *
+     * @param string $casename name of the scenario, used in assertion messages
      * @param string $type bounce type
      * @param string $subtype bounce subtype
      * @param int $notifications the number of notifications to process
      * @param int $sendcount the email send count
      * @param int $expectedbounces expected bounce conut
      * @param bool $overthreshold expected to be over the threshold
-     * @covers \tool_emailutils\sns_notification::process_notification()
-     **/
-    public function test_bounce_processing(
+     */
+    private function check_bounce_processing(
+        string $casename,
         string $type,
         string $subtype,
         int $notifications,
@@ -241,25 +272,23 @@ final class sns_client_test extends \advanced_testcase {
         $sink->close();
 
         // Confirm bouncecount and over threshold.
-        $this->assertEquals($expectedbounces, get_user_preferences('email_bounce_count', 0, $user1));
-        $this->assertSame($overthreshold, helper::over_bounce_threshold($user1));
+        $this->assertEquals($expectedbounces, get_user_preferences('email_bounce_count', 0, $user1), $casename);
+        $this->assertSame($overthreshold, helper::over_bounce_threshold($user1), $casename);
 
         // There should be one event for each bounce notification plus one threshold event per user over the threshold.
         $bounceevents = 2 * (int) $overthreshold;
-        $this->assertCount($notifications + $bounceevents, $events);
+        $this->assertCount($notifications + $bounceevents, $events, $casename);
 
         // Confirm bounce notification stored in emailutils log table.
         $records = $DB->get_records('tool_emailutils_log', null, 'id ASC');
-        $this->assertCount($notifications, $records);
+        $this->assertCount($notifications, $records, $casename);
 
         // Confirm that shared email addresses have the same status.
-        $this->assertSame($overthreshold, helper::over_bounce_threshold($user2));
+        $this->assertSame($overthreshold, helper::over_bounce_threshold($user2), $casename);
     }
 
     /**
      * Tests the email delivery processing
-     *
-     * @covers \tool_emailutils\sns_notification::process_notification()
      **/
     public function test_delivery_processing(): void {
         global $CFG, $DB;
