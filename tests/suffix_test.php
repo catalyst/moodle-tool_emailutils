@@ -16,6 +16,8 @@
 
 namespace tool_emailutils;
 
+use PHPUnit\Framework\Attributes\CoversMethod;
+
 /**
  * Tests for DKIM default suffix.
  *
@@ -24,35 +26,37 @@ namespace tool_emailutils;
  * @copyright  Catalyst IT 2024
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversMethod(dns_util::class, 'get_selector_suffix')]
+#[CoversMethod(dns_util::class, 'get_primary_domain')]
+#[CoversMethod(dns_util::class, 'get_noreply_domain')]
 final class suffix_test extends \advanced_testcase {
     /**
      * Test suffix.
      *
-     * @param string $lmsdomain lms domain
-     * @param string $noreplydomain noreply domain
-     * @param string $primarydomain primary domain
-     * @param string $selectorsuffix selector suffix
-     * @dataProvider dns_comparisons
-     * @covers \tool_emailutils\dns_util::get_selector_suffix
-     * @covers \tool_emailutils\dns_util::get_primary_domain
-     * @covers \tool_emailutils\dns_util::get_noreply_domain
+     * The plugin supports Moodle versions that ignore PHPUnit attributes, so the
+     * provider is iterated directly rather than via #[DataProvider].
      */
-    public function test_suffix(string $lmsdomain, string $noreplydomain, string $primarydomain, string $selectorsuffix): void {
+    public function test_suffix(): void {
         $this->resetAfterTest();
-        $mock = $this->getMockBuilder('\tool_emailutils\dns_util')
-            ->onlyMethods(['get_primary_domain', 'get_noreply_domain'])
-            ->getMock();
 
-        $mock->expects($this->any())
-            ->method('get_primary_domain')
-            ->willReturn($primarydomain);
+        foreach (self::dns_comparisons() as $casename => $case) {
+            [$lmsdomain, $noreplydomain, $primarydomain, $selectorsuffix] = $case;
 
-        $mock->expects($this->any())
-            ->method('get_noreply_domain')
-            ->willReturn($noreplydomain);
+            $mock = $this->getMockBuilder('\tool_emailutils\dns_util')
+                ->onlyMethods(['get_primary_domain', 'get_noreply_domain'])
+                ->getMock();
 
-        $selector = $mock->get_selector_suffix($lmsdomain);
-        $this->assertEquals($selectorsuffix, $selector);
+            $mock->expects($this->any())
+                ->method('get_primary_domain')
+                ->willReturn($primarydomain);
+
+            $mock->expects($this->any())
+                ->method('get_noreply_domain')
+                ->willReturn($noreplydomain);
+
+            $selector = $mock->get_selector_suffix($lmsdomain);
+            $this->assertEquals($selectorsuffix, $selector, $casename);
+        }
     }
 
     /**
